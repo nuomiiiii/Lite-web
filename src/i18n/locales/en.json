@@ -971,6 +971,8 @@
       "timeout": "Execution timed out"
     },
     "polling": "Fetching the latest execution status...",
+    "pollingInterrupted": "Polling was temporarily interrupted. Click Refresh to continue fetching results.",
+    "pollingPaused": "Task is still running. Auto-refresh paused; click Refresh to check the latest result.",
     "pollingTimeout": "Task execution timed out",
     "results": "Execute result",
     "savedCommand": "Command Clipboard",

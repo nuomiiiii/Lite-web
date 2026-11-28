@@ -71,7 +71,7 @@ import { getRegionCode, getRegionDisplayName } from "@/utils/regionHelper";
 import { openRemoteTerminal } from "@/utils/remoteLaunch";
 import { useRemoteManagementGate } from "@/components/admin/RemoteManagementGate";
 import { nodeTrafficType, trafficUsed } from "@/utils/trafficAccounting";
-import { formatBytes, isNegativeByteInput, stringToBytes } from "@/utils/unitHelper";
+import { formatBytes, isNegativeByteInput, parseBytesStrict } from "@/utils/unitHelper";
 import { billingSaveFailedToast } from "@/utils/billingI18n";
 import { createRandomId } from "@/utils/randomId";
 import { LITE_BLUE, LITE_BLUE_SOFT_STRONG } from "@/theme/brand";
@@ -1191,11 +1191,12 @@ function TrafficResetCostDialog({
       toast.error(t("admin.nodeEdit.trafficResetAllowanceNonNegative", "重置流量额度不能为负数"));
       return;
     }
-    const nextAllowance = stringToBytes(allowance);
-    if (nextAllowance < 0) {
+    const parsedAllowance = parseBytesStrict(allowance);
+    if (parsedAllowance === null || parsedAllowance < 0) {
       toast.error(t("admin.nodeEdit.trafficResetAllowanceNonNegative", "重置流量额度不能为负数"));
       return;
     }
+    const nextAllowance = parsedAllowance;
     setSaving(true);
     try {
       await billingRequest(`/api/admin/client/${node.uuid}/billing/traffic-reset`, {
@@ -1265,8 +1266,8 @@ function TrafficResetCostDialog({
                   setAllowance(formatBytes(Math.max(0, node.traffic_reset_allowance ?? 0)));
                   return;
                 }
-                const bytes = stringToBytes(allowance);
-                setAllowance(formatBytes(bytes < 0 ? Math.max(0, node.traffic_reset_allowance ?? 0) : bytes));
+                const bytes = parseBytesStrict(allowance);
+                setAllowance(formatBytes(bytes === null || bytes < 0 ? Math.max(0, node.traffic_reset_allowance ?? 0) : bytes));
               }}
             />
             <p className="mt-1 text-xs text-muted-foreground">
