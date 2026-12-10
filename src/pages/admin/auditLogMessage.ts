@@ -66,6 +66,7 @@ const GEO_PROVIDER: Record<string, string> = {
   "ip-api": "ip-api.com",
   geojs: "geojs.io",
   ipinfo: "ipinfo.io",
+  ip2location: "IP2Location.io",
 };
 
 export type AuditTranslate = (
