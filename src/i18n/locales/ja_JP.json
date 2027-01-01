@@ -406,6 +406,7 @@
       "serviceName": "サービス名",
       "serviceName_placeholder": "サービス名、空の場合はデフォルト名（lite-agent）を使用",
       "setToLongTerm": "長期に設定",
+      "setToNextMonth": "翌月",
       "setToNow": "今",
       "tags": "タグ",
       "tokenLoadFailed": "ノード Token の取得に失敗しました",

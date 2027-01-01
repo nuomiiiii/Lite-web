@@ -47,12 +47,16 @@ test("billing dialog hydrates from the latest node when opened", () => {
 
 test("billing expiry has a now shortcut next to long-term", () => {
   assert.match(billingButtonSource, /nowInExpiryTimezone\(expiryTimezone\)/);
+  assert.match(billingButtonSource, /nextMonthInExpiryTimezone\(expiryTimezone\)/);
   assert.match(billingButtonSource, /admin\.nodeTable\.setToNow/);
+  assert.match(billingButtonSource, /admin\.nodeTable\.setToNextMonth/);
   assert.match(billingButtonSource, /km-expiry-quick-actions/);
   assert.match(billingButtonSource, /km-expiry-quick-action/);
+  const nextMonthIndex = billingButtonSource.indexOf("admin.nodeTable.setToNextMonth");
   const nowIndex = billingButtonSource.indexOf("admin.nodeTable.setToNow");
   const longTermIndex = billingButtonSource.indexOf("admin.nodeTable.setToLongTerm");
-  assert.ok(nowIndex > 0 && longTermIndex > nowIndex);
+  assert.ok(nextMonthIndex > 0 && nowIndex > nextMonthIndex);
+  assert.ok(longTermIndex > nowIndex);
   const css = readFileSync(new URL("../src/global.css", import.meta.url), "utf8");
   assert.match(css, /\.km-expiry-quick-actions \{[\s\S]*justify-content:\s*flex-end/);
   assert.match(css, /\.km-expiry-quick-action \{[\s\S]*padding:\s*2px 0/);

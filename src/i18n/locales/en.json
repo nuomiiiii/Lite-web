@@ -406,6 +406,7 @@
       "serviceName": "Service name",
       "serviceName_placeholder": "Service name, leave empty to use the default name (lite-agent)",
       "setToLongTerm": "Set to Long term",
+      "setToNextMonth": "Next month",
       "setToNow": "Now",
       "tags": "Tags",
       "tokenLoadFailed": "Failed to load the node token",

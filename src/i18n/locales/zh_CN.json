@@ -406,6 +406,7 @@
       "serviceName": "服务名称",
       "serviceName_placeholder": "服务名称，为空则使用默认名称(lite-agent)",
       "setToLongTerm": "设置为长期",
+      "setToNextMonth": "下个月",
       "setToNow": "今",
       "tags": "标签",
       "tokenLoadFailed": "读取节点 Token 失败",

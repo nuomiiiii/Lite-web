@@ -406,6 +406,7 @@
       "serviceName": "服務名稱",
       "serviceName_placeholder": "服務名稱，留空則使用預設名稱（lite-agent）",
       "setToLongTerm": "設為永久",
+      "setToNextMonth": "下個月",
       "setToNow": "設為此時",
       "tags": "標籤",
       "tokenLoadFailed": "無法讀取伺服器 Token",

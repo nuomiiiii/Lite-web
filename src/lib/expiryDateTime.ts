@@ -56,6 +56,27 @@ export function nowInExpiryTimezone(timeZone: string): { date: string; time: str
   return formatInstantInTimezone(new Date(), timeZone);
 }
 
+export function nextMonthInExpiryTimezone(
+  timeZone: string,
+  now: Date = new Date(),
+): { date: string; time: string } | null {
+  const parts = formatInstantInTimezone(now, timeZone);
+  if (!parts) return null;
+  const match = DATE_PATTERN.exec(parts.date);
+  if (!match) return null;
+  const year = Number(match[1]);
+  // 1-based current month is exactly the 0-based index of the next month.
+  const nextMonthIndex = Number(match[2]);
+  const day = Number(match[3]);
+  const targetYear = year + Math.floor(nextMonthIndex / 12);
+  const targetMonth = nextMonthIndex % 12;
+  const lastDay = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
+  return {
+    date: `${padYear(String(targetYear))}-${pad(targetMonth + 1)}-${pad(Math.min(day, lastDay))}`,
+    time: parts.time,
+  };
+}
+
 export function formatInstantInTimezone(
   value: string | number | Date | null | undefined,
   timeZone: string,

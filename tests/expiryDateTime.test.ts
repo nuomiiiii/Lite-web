@@ -7,6 +7,7 @@ import {
   earlyRenewPayload,
   expiryFieldsIfChanged,
   formatInstantInTimezone,
+  nextMonthInExpiryTimezone,
   nowInExpiryTimezone,
   toExpiryLocalDateTime,
 } from "../src/lib/expiryDateTime.ts";
@@ -53,6 +54,33 @@ test("expiry date input keeps a four-digit year", () => {
   assert.ok(now);
   assert.match(now.date, /^\d{4}-\d{2}-\d{2}$/);
   assert.match(now.time, /^\d{2}:\d{2}:\d{2}$/);
+});
+
+test("next month expiry keeps the local clock and clamps month-end dates", () => {
+  assert.deepEqual(
+    nextMonthInExpiryTimezone("Asia/Shanghai", new Date("2026-10-15T13:30:45.000Z")),
+    { date: "2026-11-15", time: "21:30:45" },
+  );
+  assert.deepEqual(
+    nextMonthInExpiryTimezone("Asia/Shanghai", new Date("2026-01-31T04:00:00.000Z")),
+    { date: "2026-02-28", time: "12:00:00" },
+  );
+  assert.deepEqual(
+    nextMonthInExpiryTimezone("Asia/Shanghai", new Date("2028-01-31T04:00:00.000Z")),
+    { date: "2028-02-29", time: "12:00:00" },
+  );
+  assert.deepEqual(
+    nextMonthInExpiryTimezone("Asia/Shanghai", new Date("2026-12-31T15:30:00.000Z")),
+    { date: "2027-01-31", time: "23:30:00" },
+  );
+  assert.deepEqual(
+    nextMonthInExpiryTimezone("America/New_York", new Date("2026-01-31T20:00:00.000Z")),
+    { date: "2026-02-28", time: "15:00:00" },
+  );
+  const upcoming = nextMonthInExpiryTimezone("Asia/Shanghai");
+  assert.ok(upcoming);
+  assert.match(upcoming.date, /^\d{4}-\d{2}-\d{2}$/);
+  assert.match(upcoming.time, /^\d{2}:\d{2}:\d{2}$/);
 });
 
 test("early renew payload keeps the seen expiry and does not invent the next due", () => {

@@ -146,6 +146,7 @@ import {
   expiryFieldsIfChanged,
   expiryTimezoneOptions,
   formatInstantInTimezone,
+  nextMonthInExpiryTimezone,
   normalizeExpiryTimezone,
   nowInExpiryTimezone,
   toExpiryLocalDateTime,
@@ -4347,6 +4348,18 @@ function BillingButton({ node, initiallyOpen = false, onClose }: { node: NodeDet
               </div>
             </div>
             <div className="km-expiry-quick-actions">
+              <button
+                type="button"
+                className="km-expiry-quick-action"
+                onClick={() => {
+                  const parts = nextMonthInExpiryTimezone(expiryTimezone);
+                  if (!parts) return;
+                  setExpiryDate(parts.date);
+                  setExpiryTime(parts.time);
+                }}
+              >
+                {t("admin.nodeTable.setToNextMonth", "下个月")}
+              </button>
               <button
                 type="button"
                 className="km-expiry-quick-action"
