@@ -45,14 +45,20 @@ test("billing dialog hydrates from the latest node when opened", () => {
   assert.match(firstPane, /admin\.nodeTable\.billingCycle/);
 });
 
-test("billing expiry has a now shortcut next to long-term", () => {
+test("billing expiry has new-purchase, today and long-term shortcuts", () => {
+  assert.match(billingButtonSource, /nextBillingCycleInExpiryTimezone\(expiryTimezone, cycleDays\)/);
   assert.match(billingButtonSource, /nowInExpiryTimezone\(expiryTimezone\)/);
+  assert.match(billingButtonSource, /admin\.nodeTable\.setToNewPurchase/);
   assert.match(billingButtonSource, /admin\.nodeTable\.setToNow/);
+  assert.match(billingButtonSource, /t\("admin\.nodeTable\.setToNewPurchase", "新购"\)/);
+  assert.match(billingButtonSource, /t\("admin\.nodeTable\.setToNow", "今天"\)/);
   assert.match(billingButtonSource, /km-expiry-quick-actions/);
   assert.match(billingButtonSource, /km-expiry-quick-action/);
+  const newPurchaseIndex = billingButtonSource.indexOf("admin.nodeTable.setToNewPurchase");
   const nowIndex = billingButtonSource.indexOf("admin.nodeTable.setToNow");
   const longTermIndex = billingButtonSource.indexOf("admin.nodeTable.setToLongTerm");
-  assert.ok(nowIndex > 0 && longTermIndex > nowIndex);
+  assert.ok(newPurchaseIndex > 0 && nowIndex > newPurchaseIndex);
+  assert.ok(longTermIndex > nowIndex);
   const css = readFileSync(new URL("../src/global.css", import.meta.url), "utf8");
   assert.match(css, /\.km-expiry-quick-actions \{[\s\S]*justify-content:\s*flex-end/);
   assert.match(css, /\.km-expiry-quick-action \{[\s\S]*padding:\s*2px 0/);
@@ -64,6 +70,17 @@ test("billing expiry has a now shortcut next to long-term", () => {
   assert.match(dateField, /max=\{EXPIRY_DATE_MAX\}/);
   assert.match(dateField, /clampExpiryDateInput/);
   assert.match(dateField, /9999-12-31/);
+});
+
+test("billing expiry time clear button resets the time field to midnight", () => {
+  const clearIndex = billingButtonSource.indexOf("km-expiry-time-clear");
+  assert.ok(clearIndex > 0);
+  const clearButton = billingButtonSource.slice(clearIndex, clearIndex + 600);
+  assert.match(clearButton, /admin\.nodeTable\.clearExpiryTime/);
+  assert.match(clearButton, /setExpiryTime\("00:00:00"\)/);
+  const css = readFileSync(new URL("../src/global.css", import.meta.url), "utf8");
+  assert.match(css, /\.km-node-billing-dialog \.km-expiry-time \{[\s\S]*display:\s*flex/);
+  assert.match(css, /\.km-expiry-time-clear \{[\s\S]*width:\s*28px/);
 });
 
 test("billing expiry picker icons sit on the trailing edge", () => {

@@ -56,6 +56,51 @@ export function nowInExpiryTimezone(timeZone: string): { date: string; time: str
   return formatInstantInTimezone(new Date(), timeZone);
 }
 
+export function nextBillingCycleInExpiryTimezone(
+  timeZone: string,
+  billingCycle: number,
+  now: Date = new Date(),
+): { date: string; time: string } | null {
+  if (!Number.isFinite(billingCycle) || billingCycle <= 0) return null;
+  const parts = formatInstantInTimezone(now, timeZone);
+  if (!parts) return null;
+  const match = DATE_PATTERN.exec(parts.date);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  let months = 0;
+  let days = 0;
+  if (billingCycle >= 27 && billingCycle <= 32) months = 1;
+  else if (billingCycle >= 87 && billingCycle <= 95) months = 3;
+  else if (billingCycle >= 175 && billingCycle <= 185) months = 6;
+  else if (billingCycle >= 360 && billingCycle <= 370) months = 12;
+  else if (billingCycle >= 720 && billingCycle <= 750) months = 24;
+  else if (billingCycle >= 1080 && billingCycle <= 1150) months = 36;
+  else if (billingCycle >= 1800 && billingCycle <= 1850) months = 60;
+  else days = billingCycle;
+
+  let targetYear: number;
+  let targetMonth: number;
+  let targetDay: number;
+  if (months > 0) {
+    const monthIndex = month - 1 + months;
+    targetYear = year + Math.floor(monthIndex / 12);
+    targetMonth = (monthIndex % 12) + 1;
+    const lastDay = new Date(Date.UTC(targetYear, targetMonth, 0)).getUTCDate();
+    targetDay = Math.min(day, lastDay);
+  } else {
+    const shifted = new Date(Date.UTC(year, month - 1, day + days));
+    targetYear = shifted.getUTCFullYear();
+    targetMonth = shifted.getUTCMonth() + 1;
+    targetDay = shifted.getUTCDate();
+  }
+  return {
+    date: `${padYear(String(targetYear))}-${pad(targetMonth)}-${pad(targetDay)}`,
+    time: parts.time,
+  };
+}
+
 export function formatInstantInTimezone(
   value: string | number | Date | null | undefined,
   timeZone: string,
