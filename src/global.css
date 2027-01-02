@@ -825,6 +825,44 @@ html.dark .km-node-deploy-dialog .km-admin-sheet-tabs {
   max-width: none;
 }
 
+.km-node-billing-dialog .km-expiry-time {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.km-node-billing-dialog .km-expiry-time > :first-child {
+  flex: 1 1 auto;
+  width: auto !important;
+  min-width: 0;
+}
+
+.km-expiry-time-clear {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--gray-9);
+  cursor: pointer;
+}
+
+.km-expiry-time-clear:hover {
+  background: rgba(145, 158, 171, 0.16);
+  color: var(--gray-11);
+}
+
+.km-expiry-time-clear:focus-visible {
+  outline: 2px solid var(--accent-8);
+  outline-offset: 2px;
+}
+
 .km-expiry-quick-actions {
   display: flex;
   justify-content: flex-end;
@@ -845,8 +883,13 @@ html.dark .km-node-deploy-dialog .km-admin-sheet-tabs {
   cursor: pointer;
 }
 
-.km-expiry-quick-action:hover {
+.km-expiry-quick-action:not(:disabled):hover {
   color: var(--accent-11);
+}
+
+.km-expiry-quick-action:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .km-expiry-quick-action:focus-visible {

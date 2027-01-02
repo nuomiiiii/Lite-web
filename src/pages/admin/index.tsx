@@ -71,6 +71,7 @@ import {
   Send,
   Terminal,
   Trash2Icon,
+  X,
   XCircle,
 } from "@/components/admin/muiIcons";
 import { Link, useSearchParams } from "react-router-dom";
@@ -146,7 +147,7 @@ import {
   expiryFieldsIfChanged,
   expiryTimezoneOptions,
   formatInstantInTimezone,
-  nextMonthInExpiryTimezone,
+  nextBillingCycleInExpiryTimezone,
   normalizeExpiryTimezone,
   nowInExpiryTimezone,
   toExpiryLocalDateTime,
@@ -4128,6 +4129,8 @@ function BillingButton({ node, initiallyOpen = false, onClose }: { node: NodeDet
   );
   const [expiryDate, setExpiryDate] = React.useState("0001-01-01");
   const [expiryTime, setExpiryTime] = React.useState("00:00:00");
+  const cycleDays = Number.parseInt(billingCycle, 10);
+  const hasPositiveCycle = Number.isFinite(cycleDays) && cycleDays > 0;
   const openedExpiryRef = React.useRef({
     timezone: DEFAULT_EXPIRY_TIMEZONE,
     local: "",
@@ -4339,26 +4342,36 @@ function BillingButton({ node, initiallyOpen = false, onClose }: { node: NodeDet
                   onChange={setExpiryDate}
                 />
               </div>
-              <div className="km-traffic-reset-time">
+              <div className="km-traffic-reset-time km-expiry-time">
                 <TrafficResetTimeField
                   ariaLabel={t("admin.nodeTable.expiryTime", "到期时刻")}
                   value={expiryTime}
                   onChange={setExpiryTime}
                 />
+                <button
+                  type="button"
+                  className="km-expiry-time-clear"
+                  aria-label={t("admin.nodeTable.clearExpiryTime", "时间归零")}
+                  title={t("admin.nodeTable.clearExpiryTime", "时间归零")}
+                  onClick={() => setExpiryTime("00:00:00")}
+                >
+                  <X size={18} />
+                </button>
               </div>
             </div>
             <div className="km-expiry-quick-actions">
               <button
                 type="button"
                 className="km-expiry-quick-action"
+                disabled={!hasPositiveCycle}
                 onClick={() => {
-                  const parts = nextMonthInExpiryTimezone(expiryTimezone);
+                  const parts = nextBillingCycleInExpiryTimezone(expiryTimezone, cycleDays);
                   if (!parts) return;
                   setExpiryDate(parts.date);
                   setExpiryTime(parts.time);
                 }}
               >
-                {t("admin.nodeTable.setToNextMonth", "下个月")}
+                {t("admin.nodeTable.setToNewPurchase", "新购")}
               </button>
               <button
                 type="button"
@@ -4370,7 +4383,7 @@ function BillingButton({ node, initiallyOpen = false, onClose }: { node: NodeDet
                   setExpiryTime(parts.time);
                 }}
               >
-                {t("admin.nodeTable.setToNow", "今")}
+                {t("admin.nodeTable.setToNow", "今天")}
               </button>
               <button
                 type="button"

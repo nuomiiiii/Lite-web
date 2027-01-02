@@ -7,7 +7,7 @@ import {
   earlyRenewPayload,
   expiryFieldsIfChanged,
   formatInstantInTimezone,
-  nextMonthInExpiryTimezone,
+  nextBillingCycleInExpiryTimezone,
   nowInExpiryTimezone,
   toExpiryLocalDateTime,
 } from "../src/lib/expiryDateTime.ts";
@@ -56,31 +56,58 @@ test("expiry date input keeps a four-digit year", () => {
   assert.match(now.time, /^\d{2}:\d{2}:\d{2}$/);
 });
 
-test("next month expiry keeps the local clock and clamps month-end dates", () => {
+test("new purchase expiry follows the billing cycle in the local timezone", () => {
+  const shanghai = "Asia/Shanghai";
+  const monthlyNow = new Date("2026-10-15T13:30:45.000Z");
+  assert.deepEqual(nextBillingCycleInExpiryTimezone(shanghai, 30, monthlyNow), {
+    date: "2026-11-15",
+    time: "21:30:45",
+  });
   assert.deepEqual(
-    nextMonthInExpiryTimezone("Asia/Shanghai", new Date("2026-10-15T13:30:45.000Z")),
-    { date: "2026-11-15", time: "21:30:45" },
+    nextBillingCycleInExpiryTimezone(shanghai, 92, new Date("2026-01-31T04:00:00.000Z")),
+    { date: "2026-04-30", time: "12:00:00" },
   );
   assert.deepEqual(
-    nextMonthInExpiryTimezone("Asia/Shanghai", new Date("2026-01-31T04:00:00.000Z")),
-    { date: "2026-02-28", time: "12:00:00" },
+    nextBillingCycleInExpiryTimezone(shanghai, 184, new Date("2026-08-31T04:00:00.000Z")),
+    { date: "2027-02-28", time: "12:00:00" },
   );
   assert.deepEqual(
-    nextMonthInExpiryTimezone("Asia/Shanghai", new Date("2028-01-31T04:00:00.000Z")),
-    { date: "2028-02-29", time: "12:00:00" },
+    nextBillingCycleInExpiryTimezone(shanghai, 365, new Date("2028-02-29T04:00:00.000Z")),
+    { date: "2029-02-28", time: "12:00:00" },
   );
   assert.deepEqual(
-    nextMonthInExpiryTimezone("Asia/Shanghai", new Date("2026-12-31T15:30:00.000Z")),
-    { date: "2027-01-31", time: "23:30:00" },
+    nextBillingCycleInExpiryTimezone(shanghai, 730, new Date("2026-03-15T04:00:00.000Z")),
+    { date: "2028-03-15", time: "12:00:00" },
   );
   assert.deepEqual(
-    nextMonthInExpiryTimezone("America/New_York", new Date("2026-01-31T20:00:00.000Z")),
+    nextBillingCycleInExpiryTimezone(shanghai, 1095, new Date("2026-03-15T04:00:00.000Z")),
+    { date: "2029-03-15", time: "12:00:00" },
+  );
+  assert.deepEqual(
+    nextBillingCycleInExpiryTimezone(shanghai, 1825, new Date("2026-03-15T04:00:00.000Z")),
+    { date: "2031-03-15", time: "12:00:00" },
+  );
+});
+
+test("new purchase supports custom day cycles, timezones and skips non-positive cycles", () => {
+  const shanghai = "Asia/Shanghai";
+  assert.deepEqual(
+    nextBillingCycleInExpiryTimezone(shanghai, 45, new Date("2026-12-20T04:00:00.000Z")),
+    { date: "2027-02-03", time: "12:00:00" },
+  );
+  assert.deepEqual(
+    nextBillingCycleInExpiryTimezone("America/New_York", 30, new Date("2026-01-31T20:00:00.000Z")),
     { date: "2026-02-28", time: "15:00:00" },
   );
-  const upcoming = nextMonthInExpiryTimezone("Asia/Shanghai");
-  assert.ok(upcoming);
-  assert.match(upcoming.date, /^\d{4}-\d{2}-\d{2}$/);
-  assert.match(upcoming.time, /^\d{2}:\d{2}:\d{2}$/);
+  const monthlyNow = new Date("2026-10-15T13:30:45.000Z");
+  for (const cycle of [27, 32]) {
+    assert.deepEqual(nextBillingCycleInExpiryTimezone(shanghai, cycle, monthlyNow), {
+      date: "2026-11-15",
+      time: "21:30:45",
+    });
+  }
+  assert.equal(nextBillingCycleInExpiryTimezone(shanghai, 0), null);
+  assert.equal(nextBillingCycleInExpiryTimezone(shanghai, -1), null);
 });
 
 test("early renew payload keeps the seen expiry and does not invent the next due", () => {
