@@ -94,6 +94,7 @@ import {
   type Collision,
   type CollisionDetection,
   type DragEndEvent,
+  type DragStartEvent,
 } from "@dnd-kit/core";
 import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import {
@@ -191,7 +192,9 @@ import {
   getSupportedRegions,
 } from "@/utils/regionHelper";
 import {
+  moveNodeGroupToIndex,
   nodeListInsertAfter,
+  nodeListReorderGroup,
   nodeListReorderIndex,
 } from "@/utils/nodeListReorder";
 import {
@@ -214,6 +217,7 @@ const NodeDetailsPage = () => {
 
 const PREVIOUS_PAGE_DROP_ID = "admin-node-previous-page";
 const NEXT_PAGE_DROP_ID = "admin-node-next-page";
+const EMPTY_UUID_SET: ReadonlySet<string> = new Set();
 const NODE_LIST_DND_MODIFIERS = [restrictToVerticalAxis];
 const NODE_LIST_AUTO_SCROLL = {
   layoutShiftCompensation: false,
@@ -235,13 +239,17 @@ const NODE_LIST_ORIGIN_STYLE: React.CSSProperties = {
   pointerEvents: "none",
 };
 
-const nodeListCollisionDetection: CollisionDetection = (args) => {
+const nodeListCollisionDetection = (
+  args: Parameters<CollisionDetection>[0],
+  excludedIds?: ReadonlySet<string>,
+): ReturnType<CollisionDetection> => {
   const pointerY = args.pointerCoordinates?.y
     ?? args.collisionRect.top + args.collisionRect.height / 2;
   const hits: Collision[] = [];
   let nearest: Collision | null = null;
   for (const container of args.droppableContainers) {
     if (container.disabled) continue;
+    if (excludedIds?.has(String(container.id))) continue;
     const rect = args.droppableRects.get(container.id);
     if (!rect) continue;
     const midpoint = rect.top + rect.height / 2;
@@ -250,6 +258,12 @@ const nodeListCollisionDetection: CollisionDetection = (args) => {
         id: container.id,
         data: { droppableContainer: container, value: Math.abs(pointerY - midpoint) },
       });
+      continue;
+    }
+    if (
+      excludedIds &&
+      (container.id === PREVIOUS_PAGE_DROP_ID || container.id === NEXT_PAGE_DROP_ID)
+    ) {
       continue;
     }
     const distance =
@@ -266,10 +280,18 @@ const nodeListCollisionDetection: CollisionDetection = (args) => {
     return hits;
   }
   if (nearest) return [nearest];
+  if (excludedIds) return [];
   return closestCenter(args);
 };
 
-function NodeListDragPreview({ nodes }: { nodes: readonly NodeDetail[] }) {
+function NodeListDragPreview({
+  nodes,
+  groupCount,
+}: {
+  nodes: readonly NodeDetail[];
+  groupCount: number;
+}) {
+  const { t } = useTranslation();
   const { active } = useDndContext();
   const isMobile = useIsMobile();
   const node = active ? nodes.find((item) => item.uuid === active.id) : undefined;
@@ -281,7 +303,12 @@ function NodeListDragPreview({ nodes }: { nodes: readonly NodeDetail[] }) {
       }`}
     >
       <GripVertical size={16} className="shrink-0 text-[var(--gray-9)]" />
-      <span className="truncate text-[15px] font-semibold leading-6">{node.name}</span>
+      <span className="min-w-0 flex-1 truncate text-[15px] font-semibold leading-6">{node.name}</span>
+      {groupCount > 1 ? (
+        <span className="shrink-0 rounded-full bg-[var(--accent-a3)] px-2 py-0.5 text-xs font-medium text-[var(--accent-11)]">
+          {t("admin.batch.selected_count", { count: groupCount })}
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -660,6 +687,7 @@ const SortableRow = React.memo(({
   online,
   reorderEnabled,
   selected,
+  groupDragging,
   onToggleSelect,
 }: {
   node: NodeDetail;
@@ -667,6 +695,7 @@ const SortableRow = React.memo(({
   online: boolean | null;
   reorderEnabled: boolean;
   selected: boolean;
+  groupDragging: boolean;
   onToggleSelect: (uuid: string) => void;
 }) => {
   const { attributes, listeners, setNodeRef, isDragging } = useSortable({
@@ -677,7 +706,7 @@ const SortableRow = React.memo(({
   return (
     <TableRow
       ref={setNodeRef}
-      className={`text-sm hover:bg-[var(--accent-a2)] [&>td]:align-middle [&>td]:py-2.5${isDragging ? " admin-node-sortable-origin" : ""}`}
+      className={`text-sm hover:bg-[var(--accent-a2)] [&>td]:align-middle [&>td]:py-2.5${isDragging || groupDragging ? " admin-node-sortable-origin" : ""}`}
       style={{ borderColor: "var(--gray-a5)" }}
       data-state={selected ? "selected" : undefined}
       data-node-status={online === null ? "pending" : online ? "online" : "offline"}
@@ -864,6 +893,7 @@ const SortableMobileCard = React.memo(function SortableMobileCard({
   online,
   reorderEnabled,
   selected,
+  groupDragging,
   onToggleSelect,
 }: {
   node: NodeDetail;
@@ -871,6 +901,7 @@ const SortableMobileCard = React.memo(function SortableMobileCard({
   online: boolean | null;
   reorderEnabled: boolean;
   selected: boolean;
+  groupDragging: boolean;
   onToggleSelect: (uuid: string) => void;
 }) {
   const { attributes, listeners, setNodeRef, isDragging } = useSortable({
@@ -976,7 +1007,7 @@ const SortableMobileCard = React.memo(function SortableMobileCard({
     <AdminMobileListCard
       ref={setNodeRef}
       dense
-      style={isDragging ? NODE_LIST_ORIGIN_STYLE : undefined}
+      style={isDragging || groupDragging ? NODE_LIST_ORIGIN_STYLE : undefined}
       title={
         <div className="flex min-w-0 items-center gap-1.5">
           <Checkbox
@@ -1062,6 +1093,7 @@ const NodeTable = ({
   // 添加 localNodes 状态，实现即时 UI 更新
   const [localNodes, setLocalNodes] = useState<NodeDetail[]>(nodes);
   const [selectedUuids, setSelectedUuids] = useState<Set<string>>(() => new Set());
+  const [draggingGroupIds, setDraggingGroupIds] = useState<ReadonlySet<string>>(EMPTY_UUID_SET);
   const toggleSelectNode = React.useCallback((uuid: string) => {
     setSelectedUuids((prev) => {
       const next = new Set(prev);
@@ -1180,6 +1212,24 @@ const NodeTable = ({
     () => localNodes.filter((node) => selectedUuids.has(node.uuid)),
     [localNodes, selectedUuids],
   );
+  const movingGroupUuids = React.useCallback(
+    (activeUuid: string): ReadonlySet<string> | null => {
+      if (!selectedUuids.has(activeUuid)) return null;
+      const ids = localNodes
+        .filter((node) => selectedUuids.has(node.uuid))
+        .map((node) => node.uuid);
+      return ids.length > 1 ? new Set(ids) : null;
+    },
+    [localNodes, selectedUuids],
+  );
+  const collisionDetection = React.useCallback<CollisionDetection>(
+    (args) =>
+      nodeListCollisionDetection(
+        args,
+        draggingGroupIds.size > 1 ? draggingGroupIds : undefined,
+      ),
+    [draggingGroupIds],
+  );
   React.useEffect(() => {
     setCurrentPage((page) => Math.min(page, totalPages));
   }, [totalPages]);
@@ -1188,8 +1238,10 @@ const NodeTable = ({
     setPageSize(defaultPageSize);
     setCurrentPage(1);
   }, [defaultPageSize]);
-  const handleDragStart = () => {
+  const handleDragStart = (event: DragStartEvent) => {
     if (!reorderEnabled) return;
+    const moving = movingGroupUuids(String(event.active.id));
+    setDraggingGroupIds(moving ? new Set(moving) : EMPTY_UUID_SET);
     document.documentElement.classList.add("admin-node-dnd-dragging");
     if ("vibrate" in navigator) {
       navigator.vibrate(50);
@@ -1197,6 +1249,7 @@ const NodeTable = ({
   };
 
   const stopNodeListDragging = () => {
+    setDraggingGroupIds(EMPTY_UUID_SET);
     document.documentElement.classList.remove("admin-node-dnd-dragging");
   };
 
@@ -1206,32 +1259,67 @@ const NodeTable = ({
     const { active, over } = event;
     if (!over || active.id === over.id) return;
 
-    const oldIndex = localNodes.findIndex((node) => node.uuid === active.id);
-    if (oldIndex < 0) return;
-
-    let newIndex = localNodes.findIndex((node) => node.uuid === over.id);
+    const activeUuid = String(active.id);
+    const overUuid = String(over.id);
     let destinationPage = visiblePage;
-    if (over.id === PREVIOUS_PAGE_DROP_ID && visiblePage > 1) {
-      destinationPage = visiblePage - 1;
-      newIndex = destinationPage * pageSize - 1;
-    } else if (over.id === NEXT_PAGE_DROP_ID && visiblePage < totalPages) {
-      destinationPage = visiblePage + 1;
-      newIndex = (destinationPage - 1) * pageSize;
-    } else if (newIndex >= 0) {
-      const translated = active.rect.current.translated;
-      const pointerY = translated
-        ? translated.top + translated.height / 2
-        : over.rect.top + over.rect.height / 2;
-      newIndex = nodeListReorderIndex(
-        oldIndex,
-        newIndex,
-        nodeListInsertAfter(pointerY, over.rect.top, over.rect.height),
-      );
+    let reorderedNodes: NodeDetail[] | null = null;
+    const movingGroup = movingGroupUuids(activeUuid);
+
+    if (movingGroup) {
+      if (movingGroup.has(overUuid)) return;
+      if (overUuid === PREVIOUS_PAGE_DROP_ID && visiblePage > 1) {
+        destinationPage = visiblePage - 1;
+        reorderedNodes = moveNodeGroupToIndex(
+          localNodes,
+          movingGroup,
+          (destinationPage - 1) * pageSize,
+        );
+      } else if (overUuid === NEXT_PAGE_DROP_ID && visiblePage < totalPages) {
+        destinationPage = visiblePage + 1;
+        reorderedNodes = moveNodeGroupToIndex(
+          localNodes,
+          movingGroup,
+          (destinationPage - 1) * pageSize,
+        );
+      } else {
+        const translated = active.rect.current.translated;
+        const pointerY = translated
+          ? translated.top + translated.height / 2
+          : over.rect.top + over.rect.height / 2;
+        reorderedNodes = nodeListReorderGroup(
+          localNodes,
+          movingGroup,
+          overUuid,
+          nodeListInsertAfter(pointerY, over.rect.top, over.rect.height),
+        );
+      }
+    } else {
+      const oldIndex = localNodes.findIndex((node) => node.uuid === activeUuid);
+      if (oldIndex < 0) return;
+
+      let newIndex = localNodes.findIndex((node) => node.uuid === overUuid);
+      if (overUuid === PREVIOUS_PAGE_DROP_ID && visiblePage > 1) {
+        destinationPage = visiblePage - 1;
+        newIndex = destinationPage * pageSize - 1;
+      } else if (overUuid === NEXT_PAGE_DROP_ID && visiblePage < totalPages) {
+        destinationPage = visiblePage + 1;
+        newIndex = (destinationPage - 1) * pageSize;
+      } else if (newIndex >= 0) {
+        const translated = active.rect.current.translated;
+        const pointerY = translated
+          ? translated.top + translated.height / 2
+          : over.rect.top + over.rect.height / 2;
+        newIndex = nodeListReorderIndex(
+          oldIndex,
+          newIndex,
+          nodeListInsertAfter(pointerY, over.rect.top, over.rect.height),
+        );
+      }
+      if (newIndex < 0 || newIndex === oldIndex) return;
+      reorderedNodes = arrayMove(localNodes, oldIndex, newIndex);
     }
-    if (newIndex < 0 || newIndex === oldIndex) return;
 
-    const reorderedNodes = arrayMove(localNodes, oldIndex, newIndex);
-
+    if (!reorderedNodes) return;
     // 立即更新 UI
     setLocalNodes(reorderedNodes);
     setCurrentPage(destinationPage);
@@ -1366,7 +1454,7 @@ const NodeTable = ({
       <div className="admin-responsive-table-wrap admin-node-list-dnd-wrap overflow-x-auto">
         <DndContext
           sensors={sensors}
-          collisionDetection={nodeListCollisionDetection}
+          collisionDetection={collisionDetection}
           autoScroll={NODE_LIST_AUTO_SCROLL}
           measuring={NODE_LIST_MEASURING}
           modifiers={NODE_LIST_DND_MODIFIERS}
@@ -1388,6 +1476,7 @@ const NodeTable = ({
                     online={nodeOnlineState(available, onlineSet, node.uuid)}
                     reorderEnabled={reorderEnabled}
                     selected={selectedUuids.has(node.uuid)}
+                    groupDragging={draggingGroupIds.has(node.uuid)}
                     onToggleSelect={toggleSelectNode}
                   />
                 ))}
@@ -1481,6 +1570,7 @@ const NodeTable = ({
                   online={nodeOnlineState(available, onlineSet, node.uuid)}
                   reorderEnabled={reorderEnabled}
                   selected={selectedUuids.has(node.uuid)}
+                  groupDragging={draggingGroupIds.has(node.uuid)}
                   onToggleSelect={toggleSelectNode}
                 />
               ))}
@@ -1504,7 +1594,7 @@ const NodeTable = ({
         showSummary={false}
       />
         <DragOverlay dropAnimation={null} zIndex={1600}>
-          <NodeListDragPreview nodes={localNodes} />
+          <NodeListDragPreview nodes={localNodes} groupCount={draggingGroupIds.size} />
         </DragOverlay>
       </DndContext>
       </div>
